@@ -1,0 +1,9 @@
+aiohttp
+requests
+flask
+neo4j
+lief
+capstone
+unicorn
+openai
+defusedxml

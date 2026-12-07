@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>红客联盟工作台</title>
+<style>
+:root{color-scheme:dark;--bg:#111714;--rail:#19211c;--edge:#354139;--text:#f0f3ea;--dim:#adb9ad;--accent:#dafa71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 "Noto Sans CJK SC",system-ui,sans-serif}a{color:var(--accent)}button,input,textarea,select{font:inherit}button,a,input,textarea,select{outline-offset:4px}:focus-visible{outline:2px solid var(--accent)}
+.shell{min-height:100vh;display:grid;grid-template-columns:248px 1fr}.rail{background:var(--rail);border-right:1px solid var(--edge);padding:30px 18px}.brand{display:flex;align-items:center;gap:11px;font-size:21px;font-weight:800;margin:0 10px 34px}.mark{background:var(--accent);color:#142013;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;font-size:20px;font-weight:900}
+nav{display:grid;gap:5px}nav button{background:none;color:var(--dim);border:0;text-align:left;padding:10px 12px;border-radius:6px;cursor:pointer}nav button[aria-current=true]{background:#2a3629;color:var(--accent);font-weight:700}nav button:hover{background:#29362d}.graph-link{display:block;margin:34px 12px}
+main{min-width:0;padding:clamp(20px,4vw,60px);max-width:1500px;width:100%;margin:auto auto 0;align-self:start}.title{margin:0 0 10px;font-size:clamp(34px,5vw,63px);line-height:1.14;letter-spacing:-.04em}.lead{max-width:58ch;color:var(--dim);margin:0 0 31px}.desk{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);border:1px solid var(--edge);background:var(--rail);border-radius:14px;overflow:hidden}.pane{min-width:0;padding:25px}.pane+ .pane{border-left:1px solid var(--edge);background:#141b17}h2{font-size:17px;margin:0 0 17px}.state{color:var(--accent);font-weight:650}.bar{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.form{display:grid;gap:14px}
+label{display:grid;gap:6px}.check{display:flex;align-items:center;gap:8px}textarea,input:not([type=checkbox]),select{width:100%;background:#101713;border:1px solid #526055;border-radius:7px;color:inherit;padding:9px 12px}textarea{min-height:156px;resize:vertical}button.run{background:var(--accent);color:#142013;border:0;border-radius:7px;padding:11px 18px;font-weight:800;justify-self:start;cursor:pointer}button.run:disabled{opacity:.55}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;color:#d7e5d7;background:#101713;border:1px solid var(--edge);border-radius:7px;min-height:155px;padding:13px;margin:0;font-size:13px}.files{display:flex;flex-wrap:wrap;gap:12px;padding-top:13px}.hint{color:var(--dim);font-size:13px;margin:0}[hidden]{display:none!important}
+@media(max-width:850px){.shell{grid-template-columns:1fr}.rail{border-right:none;border-bottom:1px solid var(--edge);padding:12px}.brand{margin:0 0 7px}.rail nav{display:flex;flex-wrap:wrap}.graph-link{margin:8px 0}.desk{grid-template-columns:1fr}.pane+.pane{border-left:none;border-top:1px solid var(--edge)}}
+.monitor{margin-bottom:16px;border:1px solid var(--edge);background:#101713;border-radius:8px;overflow:hidden}.telemetry{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px}.metric span{display:block;color:var(--dim);font-size:12px}.metric strong{font-variant-numeric:tabular-nums;font-size:22px}.track{height:3px;background:#273a2b;position:relative;overflow:hidden}.track:after{content:"";position:absolute;inset:0 auto 0 0;width:0;background:var(--accent)}.monitor[data-phase=running] .track:after,.monitor[data-phase=submitting] .track:after{width:35%;animation:signal 1.4s ease-in-out infinite}.monitor[data-phase=done] .track:after{width:100%}.monitor[data-phase=failed] .track:after{width:100%;background:#f6a989}
+@keyframes signal{from{transform:translateX(-100%)}to{transform:translateX(286%)}}@media(prefers-reduced-motion:reduce){.monitor[data-phase] .track:after{animation:none}}
+.results{margin:0 0 16px}.results h3{font-size:13px;color:var(--dim);margin:0 0 8px}.chart-row{display:grid;grid-template-columns:minmax(6em,1fr) minmax(3em,2fr) auto;gap:9px;align-items:center;font-size:13px;margin:7px 0}.chart-row progress{width:100%;height:8px;accent-color:var(--accent)}.chart-row strong{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+body[data-tool=exercise] pre{color:#ffc2b8;border-color:#79483e;background:#221a18}
+body[data-tool=exercise]{--accent:#ffa796}
+</style>
+</head>
+<body><div class="shell">
+<aside class="rail"><div class="brand"><span class="mark" aria-hidden="true">盟</span>红客联盟</div>
+<nav id="nav" aria-label="工具"></nav><a class="graph-link" href="/graph-view.html" target="_blank" rel="noopener">打开关系图</a></aside>
+<main><h1 class="title" id="title"></h1><p class="lead" id="lead"></p>
+<div class="desk">
+<section class="pane"><h2>运行配置</h2><form class="form" id="form">
+<label id="input-row"><span id="input-label"></span><textarea id="text" spellcheck="false"></textarea></label>
+<div class="form" id="exercise-fields" hidden>
+<label>靶场目标 IP 段<input id="exercise-cidr" placeholder="192.168.1.0/24"></label>
+<label>靶场 Web URL 列表<textarea id="exercise-urls" placeholder="https://lab.example.test/"></textarea></label>
+<label>模拟 Payload 文件路径（仅作为标签）<input id="exercise-label" placeholder="fixtures/sample.bin" maxlength="160"></label>
+</div>
+<label id="provider-row" hidden>数据源<select id="provider"><option value="shodan">Shodan</option><option value="fofa">FOFA</option></select></label>
+<label id="file-row" hidden>样本文件（最多 64 MiB）<input id="file" type="file"></label>
+<label id="neo4j-row" class="check" hidden><input id="neo4j" type="checkbox">写入 Neo4j</label>
+<p class="hint" id="hint"></p><button class="run" id="run">运行工具</button></form></section>
+<section class="pane"><div class="bar"><h2>运行监视</h2><span class="state" id="state" aria-live="polite">等待运行</span></div>
+<div class="monitor" id="monitor" data-phase="idle">
+<div class="telemetry"><div class="metric"><span>本次耗时</span><strong id="elapsed">—</strong></div>
+<div class="metric"><span id="activity-label">可见日志行</span><strong id="activity">—</strong></div></div>
+<div class="track" aria-hidden="true"></div></div>
+<section class="results" id="results" hidden><h3 id="chart-title"></h3><div id="chart-rows"></div></section>
+<pre id="log" tabindex="0">运行后在这里查看工具输出。</pre><div class="files" id="reports"></div></section>
+</div></main></div>
+<script>
+const tools={
+ exercise:['红队自动化演练','使用内置夹具回放资产、Web 和 PE 三个阶段。输入用于报告标注，不会访问目标或读取输入路径。'],
+ web:['Web 被动审计','检查响应头、Cookie、错误信息和原有参数反射。','目标 URL，每行一个','http://127.0.0.1:8080/'],
+ registration:['注册流程审计','检查本地注册服务的令牌处理、重放和限流。','注册服务根地址','http://127.0.0.1:5000','如需测试重放，在服务进程中设置 ALLIANCE_REGISTRATION_TOKEN。'],
+ assets:['资产索引查询','按自有 CIDR 查询 Shodan 或 FOFA，并分页导出。','自有资产 CIDR','192.0.2.0/24','数据源密钥从服务进程环境读取。'],
+ graph:['组织资产图谱','采集 DNS、RDAP 和 GitHub 提交摘要。导出的 JSON 可在关系图中打开。','资产清单 JSON','{"organization":"示例组织","domains":[],"repositories":[],"official_channels":["安全公告"]}'],
+ pe:['PE 文件清单','提取 Windows 可执行文件的导入、导出、节区和熵。'],
+ binary:['PE / ELF 静态分析','提取入口汇编、文件哈希、节区和加壳线索。','','','样本保存在本地任务目录。配置 ALLIANCE_OPENAI_MODEL 后，入口汇编会发送给模型 API。'],
+ engines:['逆向引擎自检','运行 Unicorn 固定指令并验证寄存器结果。'],
+ memory:['内存与线程自检','验证固定数据复制。Windows 同时验证读写内存分配与原生线程回调。'],
+ intel:['安全情报简报','抓取 GitHub 安全公告与已配置的 RSS/Atom 帖子，导出 JSON 简报。']
+};
+const $=id=>document.getElementById(id);
+let tool='web', running=false;
+function setPhase(phase){$('monitor').dataset.phase=phase;}
+function draw(title, rows, fixedMax){
+ if(!rows.length)return;
+ const max=fixedMax||Math.max(1,...rows.map(([,value])=>value));
+ $('chart-title').textContent=title;
+ $('chart-rows').replaceChildren(...rows.map(([label,value])=>{
+  const row=document.createElement('div');row.className='chart-row';
+  const caption=document.createElement('span');caption.textContent=label;
+  const bar=document.createElement('progress');bar.max=max;bar.value=value;
+  bar.setAttribute('aria-label',label);
+  const number=document.createElement('strong');number.textContent=value;
+  row.append(caption,bar,number);return row;
+ }));
+ $('results').hidden=false;
+}
+function updateActivity(log){
+ const lines=log.split(/\r?\n/).filter(line=>line.trim());
+ if(tool==='web'){
+  const finished=lines.filter(line=>/^\[.*?\] https?:/.test(line)).length;
+  $('activity-label').textContent='可见请求结果';$('activity').textContent=finished;
+ }else if(tool==='assets'){
+  const page=lines.map(line=>line.match(/^第 (\d+) 页/)).filter(Boolean).at(-1);
+  $('activity-label').textContent='已拉取页码';$('activity').textContent=page?.[1]||'0';
+ }else{
+  $('activity-label').textContent='可见日志行';$('activity').textContent=lines.length;
+ }
+}
+async function showReport(id, reports){
+ const file=reports.includes('report.json')?'report.json':reports.includes('report.jsonl')?'report.jsonl':null;
+ if(!file)return;
+ const response=await fetch('/api/jobs/'+id+'/'+file);
+ if(!response.ok)throw Error('报告暂不可读');
+ const size=Number(response.headers.get('Content-Length'));
+ if(size>8*1024*1024){
+  $('results').hidden=false;$('chart-title').textContent='报告超过 8 MiB，请下载查看';return;
+ }
+ if(tool==='assets'){
+  const rows=(await response.text()).split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));
+  const ports=new Map();
+  for(const row of rows)ports.set(row.port,(ports.get(row.port)||0)+1);
+  draw('端口记录数',[...ports].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([port,count])=>['端口 '+port,count]));
+  return;
+ }
+ const report=await response.json();
+ if(tool==='exercise'){
+  draw('夹具报告',[['资产记录',report.assets.length],['Web 发现',report.web_findings.length],['PE 地址候选',report.pe_candidates.length]]);
+ }else if(tool==='web'){
+  const severities=new Map(['HIGH','MEDIUM','LOW','INFO'].map(label=>[label,0]));
+  for(const row of report)for(const item of row.findings)severities.set(item.severity,(severities.get(item.severity)||0)+1);
+  draw('审计发现等级',[...severities]);
+ }else if(tool==='registration'){
+  draw('注册审计结果',[['通过',report.passed],['失败',report.failed]]);
+ }else if(tool==='graph'){
+  draw('图谱规模',[['节点',report.nodes.length],['关系',report.links.length],['来源失败',report.errors.length]]);
+ }else if(tool==='binary'||tool==='pe'){
+  const sections=report.sections.filter(section=>section.size>0).slice(0,10);
+  draw('节区熵（最多 10 个）',sections.map(section=>[section.name||'未命名',section.entropy]),8);
+ }else if(tool==='intel'){
+  const sources=new Map();
+  for(const row of report){
+   const label=row.source?.includes('api.github.com')?'GitHub':row.source?new URL(row.source).hostname:'未知';
+   sources.set(label,(sources.get(label)||0)+1);
+  }
+  draw('各来源条目数',[...sources]);
+ }
+}
+
+function select(id){
+ if(running)return;
+ tool=id;
+ document.body.dataset.tool=id;
+ const exercise=id==='exercise';
+ $('exercise-fields').hidden=!exercise;
+ for(const field of $('exercise-fields').querySelectorAll('input,textarea'))field.required=exercise;
+ $('run').textContent=exercise?'开始演练':'运行工具';
+ for(const button of $('nav').children)button.setAttribute('aria-current',String(button.dataset.tool===tool));
+ const [name,description,label,placeholder,hint]=tools[tool];
+ $('title').textContent=name;$('lead').textContent=description;
+ $('input-row').hidden=!label;$('input-label').textContent=label||'';
+ $('text').required=!!label;$('text').placeholder=placeholder||'';$('text').value='';
+ $('file-row').hidden=!['binary','pe'].includes(tool);$('file').required=['binary','pe'].includes(tool);$('file').value='';
+ $('provider-row').hidden=tool!=='assets';$('neo4j-row').hidden=tool!=='graph';
+ $('hint').hidden=!hint;$('hint').textContent=hint||'';
+ setPhase('idle');$('elapsed').textContent='—';$('activity-label').textContent='可见日志行';$('activity').textContent='—';
+ $('results').hidden=true;$('chart-rows').replaceChildren();
+ $('reports').replaceChildren();$('state').textContent='等待运行';$('log').textContent='运行后在这里查看工具输出。';
+}
+for(const [id,[label]] of Object.entries(tools)){
+ const button=document.createElement('button');button.dataset.tool=id;button.textContent=label;
+ button.onclick=()=>select(id);$('nav').append(button);
+}
+select('web');
+function dataURL(file){return new Promise((resolve,reject)=>{
+ const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);
+ reader.onerror=()=>reject(Error('无法读取样本'));reader.readAsDataURL(file);
+});}
+async function json(url,opts){
+ const response=await fetch(url,opts);
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||'请求失败');
+ return data;
+}
+$('form').onsubmit=async event=>{
+ event.preventDefault();if(running)return;running=true;$('run').disabled=true;
+ setPhase('submitting');$('state').textContent='正在提交';$('log').textContent='正在提交…';$('reports').replaceChildren();
+ $('results').hidden=true;$('chart-rows').replaceChildren();updateActivity('');
+ const started=performance.now();
+ const tick=()=>$('elapsed').textContent=((performance.now()-started)/1000).toFixed(1)+' s';
+ tick();const clock=setInterval(tick,100);
+ try{
+  const payload={tool,text:$('text').value,provider:$('provider').value,neo4j:$('neo4j').checked};
+  if(tool==='exercise'){
+   payload.cidr=$('exercise-cidr').value;payload.urls=$('exercise-urls').value;
+   payload.fixture_label=$('exercise-label').value;
+  }
+  if(['binary','pe'].includes(tool)){
+   const file=$('file').files[0];if(!file||file.size>64*1024*1024)throw Error('请选择最多 64 MiB 的样本');
+   payload.file=await dataURL(file);
+  }
+  const {id}=await json('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  setPhase('running');$('state').textContent='正在运行';
+  for(;;){
+   const job=await json('/api/jobs/'+id);
+   $('log').textContent=job.log||(job.code===null?'等待工具输出…':'本次没有控制台输出。');
+   $('log').scrollTop=$('log').scrollHeight;updateActivity(job.log);
+   if(job.code!==null){
+    clearInterval(clock);tick();setPhase(job.code===0?'done':'failed');
+    $('state').textContent=job.code===0?'运行完成':'已结束（退出码 '+job.code+'）';
+    for(const report of job.reports){
+     const a=document.createElement('a');a.href='/api/jobs/'+id+'/'+report;
+     a.textContent='下载 '+report;a.download=report;$('reports').append(a);
+    }
+    try{await showReport(id,job.reports);}catch(error){
+     $('results').hidden=false;$('chart-title').textContent='图表无法读取，请下载原报告';
+    }
+    break;
+   }
+   await new Promise(resolve=>setTimeout(resolve,550));
+  }
+ }catch(error){setPhase('failed');$('state').textContent='运行失败';$('log').textContent=error.message;}
+ finally{clearInterval(clock);running=false;$('run').disabled=false;}
+};
+</script></body></html>

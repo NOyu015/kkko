@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>红客联盟 · 情报工作台</title>
+<style>
+:root{color-scheme:dark;--base:#0e1420;--panel:#151f2e;--line:#253347;--muted:#a0aec0;--cyan:#69e8d0}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:#edf3fa;font:15px/1.5 system-ui,sans-serif}header{padding:15px 5vw;border-bottom:1px solid var(--line);font-weight:650}header span{color:var(--cyan);margin-right:12px}main{max-width:1420px;margin:auto;padding:30px 4vw}
+h1{font-size:clamp(30px,4vw,54px);margin:0 0 20px;letter-spacing:-.03em}h2{margin:0;font-size:18px}p{margin:8px 0;color:var(--muted)}.bar,.paneltop{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.bar{margin-bottom:18px}.stats{color:#bad0de}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);gap:16px}.panel{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}.paneltop,aside{padding:17px 19px}.paneltop{border-bottom:1px solid var(--line)}#chart{height:510px;background:radial-gradient(ellipse at center,#192c40,#111a28 72%)}button,.file{font:inherit;border:1px solid var(--line);padding:8px 13px;border-radius:7px;color:#edf3fa;background:#1c2a3d;cursor:pointer}.file{background:var(--cyan);color:#0b2523;font-weight:700}input{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within{outline:2px solid white}ul{padding-left:19px;overflow-wrap:anywhere}section[hidden]{display:none}@media(max-width:760px){.layout{grid-template-columns:1fr}#chart{height:390px}}
+</style>
+<script src="./echarts.min.js"></script>
+</head>
+<body>
+<header><span>◆</span> 红客联盟</header>
+<main>
+<h1>情报工作台</h1>
+<div class="bar"><div class="stats" id="stats" aria-live="polite">演示数据</div>
+<label class="file">导入图谱 JSON<input id="file" type="file" accept=".json,application/json"></label></div>
+<div class="layout">
+<section class="panel"><div class="paneltop"><h2>组织资产图谱</h2><button id="reset">重置视图</button></div><div id="chart" aria-label="资产关系图"></div></section>
+<aside class="panel"><h2 id="detail">节点详情</h2><p id="kind">选择节点查看关联来源</p><ul id="edges"></ul><section hidden id="issues"><h2>采集失败</h2><ul id="errors"></ul></section></aside>
+</div>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const demo = {
+ categories: ['组织','域名','IP','仓库','提交','官方渠道'].map(name=>({name})),
+ nodes: [
+ ['org','红客联盟实验室',0],['web','portal.example.test',1],['api','api.example.test',1],
+ ['one','192.0.2.18',2],['two','192.0.2.42',2],['repo','lab/asset-catalog',3],
+ ['sha','变更 8fc02a4',4],['bulletin','安全公告',5]
+ ].map(([id,name,category])=>({id,name,category})),
+ links: [['org','web','库存登记'],['org','api','库存登记'],['web','one','DNS A'],
+ ['api','two','DNS A'],['org','repo','库存登记'],['repo','sha','包含提交'],
+ ['org','bulletin','库存登记']].map(([source,target,name])=>({source,target,name,evidence:'演示清单'}))
+};
+let graph;
+const chart = window.echarts ? echarts.init(byId('chart'),'dark') : null;
+function list(element, values) {
+ element.replaceChildren(...values.map(value=>{
+   const item=document.createElement('li');item.textContent=value;return item;
+ }));
+}
+function render(data,label){
+ graph=data;
+ byId('stats').textContent=label+' · '+data.nodes.length+' 个节点 · '+data.links.length+' 条关系';
+ byId('detail').textContent='节点详情';
+ byId('kind').textContent='选择节点查看关联来源';list(byId('edges'),[]);
+ const errors=Array.isArray(data.errors)?data.errors:[];
+ byId('issues').hidden=!errors.length;list(byId('errors'),errors.map(e=>e.asset+' · '+e.error));
+ if (!chart){byId('chart').textContent='图表组件未加载，请确认 echarts.min.js 与页面同目录。';return;}
+ chart.setOption({backgroundColor:'transparent',color:['#69e8d0','#72b6fd','#ffc882','#bbb0ff','#f39db8','#a6d792'],
+ series:[{type:'graph',layout:'force',roam:true,draggable:true,
+ force:{repulsion:460,edgeLength:[75,130],gravity:.12},categories:data.categories,
+ data:data.nodes.map(n=>({id:n.id,name:n.name,category:n.category,symbolSize:n.id==='org'?40:25})),
+ links:data.links.map(e=>({source:e.source,target:e.target})),
+ label:{show:true,position:'right',fontSize:12,color:'#e4eef8'},lineStyle:{width:1.5,color:'#7d9cb7'},
+ emphasis:{focus:'adjacency'}}]},true);
+}
+if(chart){
+ chart.on('click',event=>{
+   if(event.dataType!=='node')return;
+   const node=graph.nodes[event.dataIndex];
+   byId('detail').textContent=node.name;
+   byId('kind').textContent=graph.categories[node.category]?.name ?? '';
+   const names=new Map(graph.nodes.map(n=>[n.id,n.name]));
+   list(byId('edges'),graph.links.filter(e=>e.source===node.id||e.target===node.id)
+     .map(e=>names.get(e.source)+' → '+names.get(e.target)+' · '+e.name+' · '+(e.evidence??'')));
+ });
+ new ResizeObserver(()=>chart.resize()).observe(byId('chart'));
+}
+byId('reset').onclick=()=>render(graph,byId('stats').textContent.split(' · ')[0]);
+byId('file').onchange=async event=>{
+ const file=event.target.files[0];if(!file)return;
+ try{
+   if(file.size>4*1024*1024)throw Error('文件超过 4 MiB');
+   const value=JSON.parse(await file.text());
+   if(!value||!Array.isArray(value.nodes)||!Array.isArray(value.links)||!Array.isArray(value.categories)||
+      !value.nodes.every(n=>n&&typeof n.id==='string'&&typeof n.name==='string')||
+      !value.links.every(e=>e&&typeof e.source==='string'&&typeof e.target==='string'))
+      throw Error('缺少有效的 nodes、links 或 categories');
+   render(value,'已导入');
+ }catch(error){byId('stats').textContent='导入失败 · '+error.message;}
+ finally{event.target.value='';}
+};
+render(demo,'演示数据');
+</script>
+</body></html>
